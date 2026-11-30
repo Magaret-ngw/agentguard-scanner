@@ -1,0 +1,60 @@
+{
+  "SchemaVersion": 2,
+  "CreatedAt": "2026-11-30T18:00:01Z",
+  "ArtifactName": "sbom.cdx.json",
+  "ArtifactType": "cyclonedx",
+  "Results": [
+    {
+      "Target": "Python",
+      "Class": "lang-pkgs",
+      "Type": "python-pkg",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2019-10906",
+          "PkgID": "jinja2@2.10",
+          "PkgName": "jinja2",
+          "InstalledVersion": "2.10",
+          "FixedVersion": "2.10.1",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2019-10906",
+          "DataSource": {"ID": "ghsa", "Name": "GitHub Security Advisory pip", "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Apip"},
+          "Title": "python-jinja2: str.format_map allows sandbox escape",
+          "Description": "In Pallets Jinja before 2.10.1, str.format_map allows a sandbox escape.",
+          "Severity": "HIGH",
+          "CweIDs": ["CWE-693"],
+          "CVSS": {"ghsa": {"V3Vector": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:N/A:N", "V3Score": 8.6},
+                   "nvd": {"V3Vector": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:N/A:N", "V3Score": 8.6}},
+          "References": ["https://github.com/advisories/GHSA-462w-v97r-4m45", "https://nvd.nist.gov/vuln/detail/CVE-2019-10906"]
+        },
+        {
+          "VulnerabilityID": "CVE-2024-22195",
+          "PkgName": "jinja2",
+          "InstalledVersion": "2.10",
+          "FixedVersion": "3.1.3",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2024-22195",
+          "Title": "jinja2: HTML attribute injection when passing user input as keys to xmlattr filter",
+          "Severity": "MEDIUM",
+          "CVSS": {"nvd": {"V3Score": 5.4}},
+          "References": ["https://github.com/advisories/GHSA-h5c8-rqwp-cp95"]
+        }
+      ]
+    },
+    {
+      "Target": "Node.js",
+      "Class": "lang-pkgs",
+      "Type": "node-pkg",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2020-8203",
+          "PkgName": "lodash",
+          "InstalledVersion": "4.17.15",
+          "FixedVersion": "4.17.19",
+          "Title": "nodejs-lodash: prototype pollution in zipObjectDeep function",
+          "Severity": "HIGH",
+          "References": ["https://github.com/advisories/GHSA-p6mc-m468-83gw"]
+        }
+      ]
+    }
+  ]
+}

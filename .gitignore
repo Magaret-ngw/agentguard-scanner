@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+*.egg-info/
+journal.jsonl
+/data/
+.env
+agentguard-report/
+essais-reels/
+rapport/
+.venv/
+venv/

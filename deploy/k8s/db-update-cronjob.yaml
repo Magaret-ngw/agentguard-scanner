@@ -1,0 +1,39 @@
+# Mise à jour quotidienne de la base Trivy : redémarre le serveur Trivy, dont
+# l'initContainer re-télécharge la base (simple et sans volume partagé).
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: trivy-db-refresher, namespace: agentguard}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: restart-trivy, namespace: agentguard}
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["trivy"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: restart-trivy, namespace: agentguard}
+subjects: [{kind: ServiceAccount, name: trivy-db-refresher, namespace: agentguard}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: restart-trivy}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: trivy-db-refresh, namespace: agentguard}
+spec:
+  schedule: "17 3 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: trivy-db-refresher
+          restartPolicy: OnFailure
+          securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
+          containers:
+            - name: kubectl
+              image: bitnami/kubectl:1.31     # à épingler par digest @sha256 en production
+              command: ["kubectl", "-n", "agentguard", "rollout", "restart", "deployment/trivy"]
+              securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}

@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentguard-api
+  namespace: agentguard
+  labels: {app.kubernetes.io/name: agentguard-api, app.kubernetes.io/part-of: agentguard}
+spec:
+  replicas: 1                          # SQLite : une seule instance (PostgreSQL pour passer à l'échelle)
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app.kubernetes.io/name: agentguard-api}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: agentguard-api, app.kubernetes.io/part-of: agentguard}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001,
+                        seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: api
+          image: agentguard:0.3.0
+          ports: [{name: http, containerPort: 8000}]
+          env:
+            - {name: AGENTGUARD_TRIVY_SERVER, value: "http://trivy.agentguard.svc:4954"}
+            - {name: AGENTGUARD_POLICY, value: /config/agentguard-policy.json}
+            - {name: AGENTGUARD_DB, value: /data/agentguard.db}
+            - {name: TRIVY_CACHE_DIR, value: /tmp/trivy-cache}    # client Trivy : cache dans /tmp (inscriptible)
+            - {name: XDG_CACHE_HOME, value: /tmp/.cache}
+          envFrom: [{secretRef: {name: agentguard-admin}}]
+          readinessProbe: {httpGet: {path: /health, port: http}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /health, port: http}, initialDelaySeconds: 10, periodSeconds: 30}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: policy, mountPath: /config, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: data, persistentVolumeClaim: {claimName: agentguard-data}}
+        - {name: policy, configMap: {name: agentguard-policy}}
+        - {name: tmp, emptyDir: {sizeLimit: 1Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentguard-api
+  namespace: agentguard
+spec:
+  selector: {app.kubernetes.io/name: agentguard-api}
+  ports: [{name: http, port: 80, targetPort: http}]

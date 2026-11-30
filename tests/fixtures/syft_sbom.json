@@ -1,0 +1,31 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:4f1a2c3e-0000-4000-8000-000000000001",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-11-30T18:00:00Z",
+    "tools": {"components": [{"type": "application", "author": "anchore", "name": "syft", "version": "1.18.1"}]},
+    "component": {"bom-ref": "root", "type": "file", "name": "/project"}
+  },
+  "components": [
+    {"bom-ref": "pkg:pypi/flask@2.0.0?package-id=1", "type": "library", "name": "flask", "version": "2.0.0",
+     "cpe": "cpe:2.3:a:python-flask:python-flask:2.0.0:*:*:*:*:*:*:*", "purl": "pkg:pypi/flask@2.0.0",
+     "properties": [{"name": "syft:package:foundBy", "value": "python-package-cataloger"},
+                    {"name": "syft:package:language", "value": "python"},
+                    {"name": "syft:package:type", "value": "python"},
+                    {"name": "syft:location:0:path", "value": "/requirements.txt"}]},
+    {"bom-ref": "pkg:pypi/jinja2@2.10?package-id=2", "type": "library", "name": "jinja2", "version": "2.10",
+     "purl": "pkg:pypi/jinja2@2.10",
+     "properties": [{"name": "syft:package:foundBy", "value": "python-package-cataloger"},
+                    {"name": "syft:location:0:path", "value": "/requirements.txt"}]},
+    {"bom-ref": "pkg:npm/lodash@4.17.15?package-id=3", "type": "library", "name": "lodash", "version": "4.17.15",
+     "purl": "pkg:npm/lodash@4.17.15",
+     "properties": [{"name": "syft:package:foundBy", "value": "javascript-lock-cataloger"},
+                    {"name": "syft:location:0:path", "value": "/package-lock.json"}]},
+    {"bom-ref": "pkg:npm/%40types/node@20.1.0?package-id=4", "type": "library", "group": "@types", "name": "node",
+     "version": "20.1.0", "purl": "pkg:npm/%40types/node@20.1.0",
+     "properties": [{"name": "syft:location:0:path", "value": "/package-lock.json"}]}
+  ]
+}

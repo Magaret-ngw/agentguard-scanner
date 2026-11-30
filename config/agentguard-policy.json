@@ -1,0 +1,12 @@
+{
+  "_doc": "Politique de l'organisation. Les clés absentes prennent les valeurs par défaut (voir governance.py).",
+  "internal_packages": ["acme-*", "acme_*"],
+  "internal_scopes": ["@acme"],
+  "approval_rules": {"LOW": null, "UNKNOWN": "developer", "MEDIUM": "developer", "HIGH": "lead", "CRITICAL": "security_officer"},
+  "level_rules": {"faible": null, "modéré": "developer", "élevé": "lead", "critique": "security_officer"},
+  "malware_never_allowed": true,
+  "approval_ttl_days": 30,
+  "require_totp_roles": ["security_officer", "admin"],
+  "session_ttl_hours": 8,
+  "service_token_ttl_days": 90
+}

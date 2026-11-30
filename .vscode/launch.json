@@ -1,0 +1,37 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "AgentGuard : analyser une commande",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "agentguard_scanner",
+      "args": ["pip install reqeusts", "--pretty"],
+      "console": "integratedTerminal",
+      "env": { "PYTHONUTF8": "1" }
+    },
+    {
+      "name": "AgentGuard : analyser le projet de démo",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "agentguard_scanner",
+      "args": ["--project", "demo/projet-vulnerable", "--pretty"],
+      "console": "integratedTerminal",
+      "env": { "PYTHONUTF8": "1" }
+    },
+    {
+      "name": "AgentGuard : API (http://localhost:8000/docs)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["agentguard_scanner.api:app", "--port", "8000"],
+      "envFile": "${workspaceFolder}/.env",
+      "env": {
+        "PYTHONUTF8": "1",
+        "AGENTGUARD_DB": "${workspaceFolder}/data/agentguard.db",
+        "AGENTGUARD_POLICY": "${workspaceFolder}/config/agentguard-policy.json"
+      },
+      "console": "integratedTerminal"
+    }
+  ]
+}

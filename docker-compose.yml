@@ -1,0 +1,67 @@
+# AgentGuard en local ou sur un serveur d'équipe :
+#
+#   cp .env.example .env      # puis choisir le mot de passe administrateur
+#   docker compose up -d --build
+#   docker compose logs api   # le lien TOTP de l'admin s'affiche au 1er démarrage
+#   -> API + documentation : http://localhost:8000/docs
+#
+# Analyser un projet sans l'API :
+#   docker compose run --rm -v "$PWD/mon-projet:/work:ro" cli agentguard --project /work --pretty
+
+name: agentguard
+
+x-common: &common
+  image: agentguard:0.3.0
+  build: .
+  restart: unless-stopped
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  tmpfs: ["/tmp:size=512m"]
+
+services:
+  # Télécharge / met à jour la base de vulnérabilités Trivy (au démarrage).
+  trivy-db:
+    <<: *common
+    restart: "no"
+    command: ["trivy", "image", "--download-db-only", "--cache-dir", "/cache/trivy"]
+    volumes: ["trivy-cache:/cache"]
+
+  # Serveur Trivy : garde la base en mémoire -> analyses en quelques centaines de ms.
+  trivy:
+    <<: *common
+    command: ["trivy", "server", "--listen", "0.0.0.0:4954", "--cache-dir", "/cache/trivy"]
+    volumes: ["trivy-cache:/cache"]
+    depends_on:
+      trivy-db: {condition: service_completed_successfully}
+    expose: ["4954"]
+    healthcheck: {test: ["CMD", "trivy", "--version"], interval: 60s}
+
+  # API AgentGuard (authentification, analyses, validations, audit).
+  api:
+    <<: *common
+    env_file: .env
+    environment:
+      AGENTGUARD_TRIVY_SERVER: http://trivy:4954
+      AGENTGUARD_POLICY: /config/agentguard-policy.json
+      TRIVY_CACHE_DIR: /tmp/trivy-cache
+      XDG_CACHE_HOME: /tmp/.cache
+    volumes:
+      - agentguard-data:/data
+      - ./config/agentguard-policy.json:/config/agentguard-policy.json:ro
+    ports: ["127.0.0.1:8000:8000"]   # exposé en local uniquement : mettre un reverse proxy TLS devant
+    depends_on: [trivy]
+
+  # CLI ponctuelle (profil séparé : ne démarre pas avec "up").
+  cli:
+    <<: *common
+    profiles: ["cli"]
+    restart: "no"
+    environment:
+      AGENTGUARD_TRIVY_SERVER: http://trivy:4954
+    entrypoint: []
+    command: ["agentguard", "--help"]
+
+volumes:
+  trivy-cache:
+  agentguard-data:

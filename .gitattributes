@@ -1,0 +1,7 @@
+# Scripts shell et fichiers lus par Linux (Docker, GitHub Actions) : toujours en LF, même depuis Windows
+*.sh        text eol=lf
+Dockerfile  text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+# Scripts PowerShell : CRLF sous Windows
+*.ps1       text eol=crlf

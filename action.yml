@@ -1,0 +1,88 @@
+# GitHub Action réutilisable : n'importe quel dépôt peut l'utiliser avec
+#   - uses: VOTRE-ORGA/agentguard@<SHA du commit>   (toujours épingler par SHA)
+name: "AgentGuard – analyse des dépendances"
+description: "SBOM (Syft), vulnérabilités (Trivy + OSV), malwares, typosquatting, dependency confusion, imports non déclarés"
+branding: {icon: shield, color: orange}
+
+inputs:
+  path:
+    description: "Dossier du projet à analyser"
+    default: "."
+  fail-on:
+    description: "Faire échouer le job à partir de cette gravité : CRITICAL, HIGH, MEDIUM, LOW ou NONE"
+    default: "HIGH"
+  policy:
+    description: "Fichier JSON de politique (paquets internes, règles)"
+    default: ""
+  upload-sarif:
+    description: "Publier les résultats dans l'onglet Security de GitHub"
+    default: "true"
+  trivy-version:
+    default: "0.71.0"
+  syft-version:
+    default: "1.57.1"
+
+outputs:
+  max-severity:
+    description: "Gravité maximale trouvée"
+    value: ${{ steps.scan.outputs.max-severity }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5          # épingler par SHA en production
+      with: {python-version: "3.12"}
+
+    - name: Installer AgentGuard
+      shell: bash
+      run: python -m pip install --quiet "${{ github.action_path }}"
+
+    - name: Installer Trivy et Syft (versions épinglées et vérifiées, sans trivy-action)
+      shell: bash
+      env: {TRIVY_VERSION: "${{ inputs.trivy-version }}", SYFT_VERSION: "${{ inputs.syft-version }}"}
+      run: |
+        bash "${{ github.action_path }}/scripts/install-tools.sh" "$RUNNER_TEMP/bin"
+        echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+    - name: Cache de la base Trivy
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/trivy-cache
+        key: trivy-db-${{ runner.os }}-${{ github.run_id }}
+        restore-keys: trivy-db-${{ runner.os }}-
+
+    - name: Télécharger / mettre à jour la base Trivy
+      shell: bash
+      run: trivy image --download-db-only --cache-dir "$RUNNER_TEMP/trivy-cache" --quiet
+
+    - name: Analyse AgentGuard
+      id: scan
+      shell: bash
+      env:
+        AGENTGUARD_TRIVY_CACHE: ${{ runner.temp }}/trivy-cache
+        AGENTGUARD_POLICY: ${{ inputs.policy }}
+      run: |
+        set +e
+        agentguard --project "${{ inputs.path }}" --out agentguard-report --fail-on "${{ inputs.fail-on }}" > /dev/null
+        code=$?
+        python -c "import json;print('max-severity=' + str(json.load(open('agentguard-report/report.json'))['summary']['max_severity']))" >> "$GITHUB_OUTPUT"
+        echo "AGENTGUARD_EXIT=$code" >> "$GITHUB_ENV"
+
+    - name: Publier le SARIF (onglet Security)
+      if: inputs.upload-sarif == 'true' && always()
+      continue-on-error: true    # dépôt privé sans licence Code Security : le rapport reste dans les artefacts
+      uses: github/codeql-action/upload-sarif@v3
+      with: {sarif_file: agentguard-report/report.sarif, category: agentguard}
+
+    - name: Archiver le rapport et le SBOM
+      if: always()
+      uses: actions/upload-artifact@v4
+      with: {name: agentguard-report, path: agentguard-report/, retention-days: 30}
+
+    - name: Résultat
+      shell: bash
+      run: |
+        if [ "${AGENTGUARD_EXIT}" != "0" ]; then
+          echo "::error::AgentGuard a trouvé des problèmes de gravité >= ${{ inputs.fail-on }} (voir le résumé du job)"
+          exit 1
+        fi

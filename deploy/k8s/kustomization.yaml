@@ -1,0 +1,17 @@
+# kubectl apply -k deploy/k8s   (après avoir créé le secret agentguard-admin)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: agentguard
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - storage.yaml
+  - trivy-server.yaml
+  - api.yaml
+  - networkpolicy.yaml
+  - db-update-cronjob.yaml
+  - ingress.yaml
+images:
+  - name: agentguard
+    newName: ghcr.io/VOTRE-ORGA/agentguard   # registre où l'image est poussée
+    newTag: 0.3.0

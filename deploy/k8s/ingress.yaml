@@ -1,0 +1,16 @@
+# Exposition HTTPS (adapter le nom de domaine et le gestionnaire de certificats).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: agentguard
+  namespace: agentguard
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"   # import de projets .zip
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: nginx
+  tls: [{hosts: [agentguard.example.org], secretName: agentguard-tls}]
+  rules:
+    - host: agentguard.example.org
+      http:
+        paths: [{path: /, pathType: Prefix, backend: {service: {name: agentguard-api, port: {name: http}}}}]

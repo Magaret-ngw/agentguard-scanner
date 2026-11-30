@@ -1,0 +1,28 @@
+[project]
+name = "agentguard-scanner"
+version = "0.3.0"
+description = "AgentGuard - moteur d'analyse des dépendances : SBOM (Syft), vulnérabilités (Trivy, OSV), typosquatting, dependency confusion, gouvernance"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []          # le moteur n'utilise que la bibliothèque standard
+
+[project.optional-dependencies]
+server = ["fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
+dev = ["pytest>=8", "jsonschema>=4", "httpx>=0.27", "fastapi>=0.110", "python-multipart>=0.0.9"]
+
+[project.scripts]
+agentguard = "agentguard_scanner.__main__:main"
+agentguard-admin = "agentguard_scanner.admin:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["agentguard_scanner"]
+
+[tool.setuptools.package-data]
+agentguard_scanner = ["data/*.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

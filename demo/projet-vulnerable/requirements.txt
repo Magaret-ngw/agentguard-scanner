@@ -1,0 +1,5 @@
+flask==2.0.0
+jinja2==2.10
+requests==2.19.0
+reqeusts
+pyyaml==5.3

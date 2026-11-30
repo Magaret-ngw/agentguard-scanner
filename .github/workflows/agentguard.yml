@@ -1,0 +1,127 @@
+# AgentGuard – intégration continue
+#
+# À chaque push (toutes les branches), à chaque pull request et chaque lundi :
+#   1. tests      : suite de tests sous Linux ET Windows
+#   2. analyse    : AgentGuard analyse un projet (SBOM, CVE, malwares...) -> SARIF, résumé, SBOM archivé
+#   3. conteneurs : construit l'image Docker, la teste, puis la déploie dans un vrai cluster
+#                   Kubernetes (kind) et y rejoue le circuit de validation de l'API
+#
+# Sécurité de la CI elle-même (leçon de l'attaque de trivy-action, mars 2026) :
+#   - permissions minimales, pas de jeton persistant après checkout ;
+#   - Trivy installé en version épinglée et vérifiée, jamais via trivy-action ;
+#   - en production, épingler chaque action tierce par SHA de commit.
+name: AgentGuard
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  schedule:
+    - cron: "23 6 * * 1"      # chaque lundi : nouvelles failles sur des dépendances inchangées
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agentguard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: python -m pip install -e ".[dev,server]"
+      - run: python -m pytest -q
+
+  analyse:
+    name: Analyse des dépendances (projet de démo vulnérable)
+    runs-on: ubuntu-latest
+    needs: tests
+    # Le projet de démo est VOLONTAIREMENT vulnérable : ce job doit échouer, c'est la
+    # preuve que la CI bloque. Il n'empêche pas le reste du pipeline de passer.
+    continue-on-error: true
+    permissions:
+      contents: read
+      security-events: write   # publication du SARIF dans l'onglet Security
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: AgentGuard
+        uses: ./                               # l'action définie dans action.yml
+        with:
+          path: demo/projet-vulnerable         # pour votre vrai projet : "."
+          fail-on: CRITICAL
+          policy: config/agentguard-policy.json
+
+  conteneurs:
+    name: Docker + Kubernetes
+    runs-on: ubuntu-latest
+    needs: tests
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+
+      - name: Construire l'image Docker (Trivy et Syft épinglés et vérifiés)
+        run: docker build -t agentguard:ci .
+
+      - name: "Image : base Trivy puis analyse d'un projet dans le conteneur"
+        run: |
+          docker volume create trivy-cache
+          docker run --rm -v trivy-cache:/cache agentguard:ci trivy image --download-db-only --cache-dir /cache/trivy --quiet
+          docker run --rm -v trivy-cache:/cache -v "$PWD/demo/projet-vulnerable:/work:ro" \
+            agentguard:ci agentguard --project /work --pretty
+          docker run --rm -v trivy-cache:/cache agentguard:ci agentguard "pip install reqeusts" --pretty
+
+      - name: "Image : SBOM et vulnérabilités du conteneur lui-même"
+        run: |
+          docker run --rm --entrypoint syft agentguard:ci scan dir:/usr/local -o cyclonedx-json -q > image-sbom.cdx.json
+          docker run --rm -v trivy-cache:/cache --entrypoint trivy agentguard:ci \
+            rootfs --cache-dir /cache/trivy --skip-db-update --scanners vuln --severity HIGH,CRITICAL /usr/local
+
+      - name: Créer un cluster Kubernetes (kind)
+        uses: helm/kind-action@v1          # épingler par SHA en production
+        with: {cluster_name: agentguard}
+
+      - name: Déployer AgentGuard dans Kubernetes
+        run: |
+          kind load docker-image agentguard:ci --name agentguard
+          sed -i 's#newName: .*#newName: agentguard#; s#newTag: .*#newTag: ci#' deploy/k8s/kustomization.yaml
+          kubectl apply -f deploy/k8s/namespace.yaml
+          kubectl -n agentguard create secret generic agentguard-admin \
+            --from-literal=AGENTGUARD_ADMIN_USER=admin \
+            --from-literal=AGENTGUARD_ADMIN_PASSWORD=ci-admin-mot-de-passe-123
+          kubectl apply -k deploy/k8s
+          kubectl -n agentguard rollout status deploy/trivy --timeout=400s
+          kubectl -n agentguard rollout status deploy/agentguard-api --timeout=200s
+          kubectl -n agentguard get pods,svc,pvc
+
+      - name: "Kubernetes : santé de l'API et circuit de validation"
+        run: |
+          kubectl -n agentguard port-forward svc/agentguard-api 8000:80 > /tmp/port-forward.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && break; sleep 2; done
+          SECRET=$(kubectl -n agentguard logs deploy/agentguard-api | grep -o 'secret=[A-Z2-7]*' | head -1 | cut -d= -f2)
+          python3 scripts/demo_api.py --url http://127.0.0.1:8000 \
+            --password ci-admin-mot-de-passe-123 --totp-secret "$SECRET"
+
+      - name: Archiver le SBOM de l'image
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: image-sbom, path: image-sbom.cdx.json, if-no-files-found: ignore}
+
+      - name: Diagnostic en cas d'échec
+        if: failure()
+        run: |
+          kubectl -n agentguard get all,pvc,events || true
+          kubectl -n agentguard logs deploy/agentguard-api --tail=100 || true
+          kubectl -n agentguard logs deploy/trivy --all-containers --tail=100 || true

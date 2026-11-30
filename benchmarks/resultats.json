@@ -1,0 +1,112 @@
+{
+  "date": "2026-11-30",
+  "configs": [
+    {
+      "taille": 0,
+      "deux_fautes": false,
+      "connus": 14,
+      "ossf_pypi": 65,
+      "ossf_npm": 329,
+      "faux_positifs": 12,
+      "index_ms": 11
+    },
+    {
+      "taille": 1000,
+      "deux_fautes": false,
+      "connus": 14,
+      "ossf_pypi": 90,
+      "ossf_npm": 365,
+      "faux_positifs": 46,
+      "index_ms": 71
+    },
+    {
+      "taille": 2000,
+      "deux_fautes": false,
+      "connus": 16,
+      "ossf_pypi": 104,
+      "ossf_npm": 392,
+      "faux_positifs": 70,
+      "index_ms": 84
+    },
+    {
+      "taille": 5000,
+      "deux_fautes": false,
+      "connus": 19,
+      "ossf_pypi": 129,
+      "ossf_npm": 540,
+      "faux_positifs": 137,
+      "index_ms": 308
+    },
+    {
+      "taille": 5000,
+      "deux_fautes": true,
+      "connus": 20,
+      "ossf_pypi": 153,
+      "ossf_npm": 617,
+      "faux_positifs": 218,
+      "index_ms": 2713
+    }
+  ],
+  "ossf": {
+    "PyPI": {
+      "total": 3152,
+      "imitations": 129,
+      "techniques": {
+        "faute de frappe": 114,
+        "mots inversés": 4,
+        "préfixe/suffixe": 9,
+        "séparateur": 2
+      },
+      "cibles": {
+        "requests": 10,
+        "certifi": 9,
+        "flask": 8,
+        "semver": 6,
+        "aiohttp": 5,
+        "crypto": 4,
+        "matplotlib": 3,
+        "numpy": 3,
+        "python-dateutil": 3,
+        "eth-account": 2
+      },
+      "compromis": 6
+    },
+    "npm": {
+      "total": 206687,
+      "imitations": 540,
+      "techniques": {
+        "faute de frappe": 462,
+        "séparateur": 8,
+        "mots inversés": 7,
+        "préfixe/suffixe": 62,
+        "homoglyphe": 1
+      },
+      "cibles": {
+        "electron": 146,
+        "buffer-xor": 46,
+        "js-sha3": 26,
+        "request": 20,
+        "lodash": 15,
+        "@angular/core": 13,
+        "commander": 12,
+        "async": 11,
+        "chalk": 11,
+        "express": 10
+      },
+      "compromis": 57
+    }
+  },
+  "reputation": {
+    "echantillon": 80,
+    "retrogrades": 70,
+    "fp_eleves_estimes": 17
+  },
+  "moteur_complet": {
+    "bloques": 52,
+    "raisons": {
+      "malware": 38,
+      "typosquat": 19,
+      "unknown_package": 14
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentguard.local/schema/package-result.json",
+  "title": "AgentGuard – résultat d'analyse d'un paquet (JSON commun Scanner -> Scoring -> Décision)",
+  "type": "object",
+  "required": ["package", "ecosystem", "vulns"],
+  "properties": {
+    "package": {"type": "string", "description": "Nom du paquet (rempli par le Scanner – Magaret)"},
+    "ecosystem": {"enum": ["PyPI", "npm"]},
+    "version": {"type": ["string", "null"], "description": "Version demandée (null si non précisée)"},
+    "resolved_version": {"type": ["string", "null"], "description": "Version réellement analysée / installée"},
+    "origin": {"enum": ["command", "project", "import", "trivy"]},
+    "direct": {"type": "boolean"},
+    "declared": {"type": "boolean", "description": "false = utilisé dans le code mais absent des manifestes"},
+    "found_in": {"type": "array", "items": {"type": "string"}},
+    "registry": {
+      "type": ["object", "null"],
+      "description": "Réputation (pour le scoring de Donia)",
+      "properties": {
+        "exists": {"type": "boolean"}, "latest_version": {"type": ["string", "null"]},
+        "age_days": {"type": ["integer", "null"]}, "release_count": {"type": ["integer", "null"]},
+        "has_install_scripts": {"type": ["boolean", "null"]}
+      }
+    },
+    "vulns": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "governance": {
+      "type": "object",
+      "properties": {
+        "status": {"enum": ["ok", "allowlisted", "denylisted", "forbidden", "approved", "approval_required"]},
+        "required_role": {"type": ["string", "null"]}
+      }
+    },
+    "errors": {"type": "array", "items": {"type": "string"}},
+    "score": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Ajouté par le Scoring – Donia"},
+    "level": {"enum": ["faible", "modéré", "élevé", "critique"], "description": "Ajouté par le Scoring – Donia"},
+    "decision": {"enum": ["allow", "ask", "deny"], "description": "Ajouté par la Décision – Axel"}
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": ["id", "type", "severity", "summary", "source"],
+      "properties": {
+        "id": {"type": "string"},
+        "cve": {"type": ["string", "null"]},
+        "aliases": {"type": "array", "items": {"type": "string"}},
+        "type": {"enum": ["vulnerability", "malware", "typosquat", "unknown_package", "unknown_version",
+                          "new_package", "install_script", "dependency_confusion", "dependency_confusion_config",
+                          "internal_name_unclaimed", "unclaimed_dependency", "undeclared_dependency"]},
+        "severity": {"enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"]},
+        "cvss": {"type": ["number", "null"], "minimum": 0, "maximum": 10},
+        "summary": {"type": "string"},
+        "fixed_in": {"type": "array", "items": {"type": "string"}},
+        "source": {"enum": ["trivy", "osv.dev", "agentguard"]},
+        "detected_by": {"type": "array", "items": {"type": "string"}},
+        "suggestion": {"type": "string", "description": "Vrai nom du paquet (typosquatting)"},
+        "url": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agentguard-policy
+  namespace: agentguard
+data:
+  agentguard-policy.json: |
+    {
+      "internal_packages": ["acme-*"],
+      "internal_scopes": ["@acme"],
+      "approval_rules": {"LOW": null, "UNKNOWN": "developer", "MEDIUM": "developer", "HIGH": "lead", "CRITICAL": "security_officer"},
+      "malware_never_allowed": true,
+      "approval_ttl_days": 30,
+      "require_totp_roles": ["security_officer", "admin"]
+    }
