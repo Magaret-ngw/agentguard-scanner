@@ -31,10 +31,10 @@ RUN set -eu; \
     case "${TARGETARCH}" in amd64) T_ARCH=Linux-64bit; S_ARCH=linux_amd64;; arm64) T_ARCH=Linux-ARM64; S_ARCH=linux_arm64;; *) exit 1;; esac; \
     base_t="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"; \
     base_s="https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}"; \
-    curl --proto "=https" --tlsv1.2 --retry 3 --retry-delay 2 -fsSLO "${base_t}/trivy_${TRIVY_VERSION}_${T_ARCH}.tar.gz"; \
-    curl --proto "=https" --tlsv1.2 --retry 3 --retry-delay 2 -fsSLO "${base_t}/trivy_${TRIVY_VERSION}_checksums.txt"; \
-    curl --proto "=https" --tlsv1.2 --retry 3 --retry-delay 2 -fsSLO "${base_s}/syft_${SYFT_VERSION}_${S_ARCH}.tar.gz"; \
-    curl --proto "=https" --tlsv1.2 --retry 3 --retry-delay 2 -fsSLO "${base_s}/syft_${SYFT_VERSION}_checksums.txt"; \
+    curl --proto "=https" --tlsv1.2 --retry 5 --retry-delay 2 --retry-all-errors -fsSLO "${base_t}/trivy_${TRIVY_VERSION}_${T_ARCH}.tar.gz"; \
+    curl --proto "=https" --tlsv1.2 --retry 5 --retry-delay 2 --retry-all-errors -fsSLO "${base_t}/trivy_${TRIVY_VERSION}_checksums.txt"; \
+    curl --proto "=https" --tlsv1.2 --retry 5 --retry-delay 2 --retry-all-errors -fsSLO "${base_s}/syft_${SYFT_VERSION}_${S_ARCH}.tar.gz"; \
+    curl --proto "=https" --tlsv1.2 --retry 5 --retry-delay 2 --retry-all-errors -fsSLO "${base_s}/syft_${SYFT_VERSION}_checksums.txt"; \
     if [ -n "${TRIVY_SHA256}" ]; then echo "${TRIVY_SHA256}  trivy_${TRIVY_VERSION}_${T_ARCH}.tar.gz" | sha256sum -c -; \
     else grep " trivy_${TRIVY_VERSION}_${T_ARCH}.tar.gz\$" "trivy_${TRIVY_VERSION}_checksums.txt" | sha256sum -c -; fi; \
     if [ -n "${SYFT_SHA256}" ]; then echo "${SYFT_SHA256}  syft_${SYFT_VERSION}_${S_ARCH}.tar.gz" | sha256sum -c -; \

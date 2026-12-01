@@ -69,7 +69,7 @@ runs:
         echo "AGENTGUARD_EXIT=$code" >> "$GITHUB_ENV"
 
     - name: Publier le SARIF (onglet Security)
-      if: inputs.upload-sarif == 'true' && always()
+      if: always() && inputs.upload-sarif == 'true' && hashFiles('agentguard-report/report.sarif') != ''
       continue-on-error: true    # dépôt privé sans licence Code Security : le rapport reste dans les artefacts
       uses: github/codeql-action/upload-sarif@v4
       with: {sarif_file: agentguard-report/report.sarif, category: agentguard}
