@@ -2,7 +2,7 @@
 #
 # À chaque push (toutes les branches), à chaque pull request et chaque lundi :
 #   1. tests      : suite de tests sous Linux ET Windows
-#   2. analyse    : AgentGuard analyse un projet (SBOM, CVE, malwares...) -> SARIF, résumé, SBOM archivé
+#   2. analyse    : AgentGuard analyse un projet piégé (SBOM, CVE, malwares...) et doit le bloquer -> SARIF, résumé, SBOM archivé
 #   3. conteneurs : construit l'image Docker, la teste, puis la déploie dans un vrai cluster
 #                   Kubernetes (kind) et y rejoue le circuit de validation de l'API
 #
@@ -44,12 +44,12 @@ jobs:
       - run: python -m pytest -q
 
   analyse:
-    name: Analyse des dépendances (projet de démo vulnérable)
+    name: "Projet de démo piégé : AgentGuard doit le bloquer"
     runs-on: ubuntu-latest
     needs: tests
-    # Le projet de démo est VOLONTAIREMENT vulnérable : ce job doit échouer, c'est la
-    # preuve que la CI bloque. Il n'empêche pas le reste du pipeline de passer.
-    continue-on-error: true
+    # Test « négatif » : le projet de démo est VOLONTAIREMENT vulnérable. Le job est vert
+    # quand AgentGuard le bloque, et rouge si la détection régresse (projet non bloqué).
+    # Pour votre vrai projet : path "." et fail-on HIGH ou CRITICAL, sans l'étape de vérification.
     permissions:
       contents: read
       security-events: write   # publication du SARIF dans l'onglet Security
@@ -59,9 +59,24 @@ jobs:
       - name: AgentGuard
         uses: ./                               # l'action définie dans action.yml
         with:
-          path: demo/projet-vulnerable         # pour votre vrai projet : "."
-          fail-on: CRITICAL
+          path: demo/projet-vulnerable
+          fail-on: NONE                        # le verdict est contrôlé à l'étape suivante
           policy: config/agentguard-policy.json
+      - name: Vérifier que le projet piégé est bien bloqué
+        run: |
+          python - <<'EOF'
+          import json, sys
+          from agentguard_scanner.report import exit_code
+          r = json.load(open("agentguard-report/report.json", encoding="utf-8"))
+          vulns = [(p["package"], v) for p in r["packages"] for v in p["vulns"]]
+          critiques = [(n, v) for n, v in vulns if v["severity"] == "CRITICAL"]
+          malwares = sorted({n for n, v in vulns if v["type"] == "malware"})
+          if exit_code(r, "CRITICAL") != 1:
+              print("::error title=AgentGuard::Le projet piégé n'a PAS été bloqué : la détection a régressé")
+              sys.exit(1)
+          print(f"::notice title=AgentGuard::Projet piégé bloqué comme prévu : {len(critiques)} problèmes "
+                f"critiques sur {len({n for n, _ in critiques})} paquets ; malwares : {', '.join(malwares) or 'aucun'}")
+          EOF
 
   conteneurs:
     name: Docker + Kubernetes
@@ -128,7 +143,7 @@ jobs:
 
       - name: Archiver le SBOM de l'image
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with: {name: image-sbom, path: image-sbom.cdx.json, if-no-files-found: ignore}
 
       - name: Diagnostic en cas d'échec

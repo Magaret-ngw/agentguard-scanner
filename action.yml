@@ -76,7 +76,7 @@ runs:
 
     - name: Archiver le rapport et le SBOM
       if: always()
-      uses: actions/upload-artifact@v5
+      uses: actions/upload-artifact@v6
       with: {name: agentguard-report, path: agentguard-report/, retention-days: 30}
 
     - name: Résultat
