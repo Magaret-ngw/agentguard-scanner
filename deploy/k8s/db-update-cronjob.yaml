@@ -34,6 +34,6 @@ spec:
           securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
           containers:
             - name: kubectl
-              image: bitnami/kubectl:1.31     # à épingler par digest @sha256 en production
+              image: registry.k8s.io/kubectl:v1.36.7   # image officielle Kubernetes ; à épingler par digest @sha256 en production
               command: ["kubectl", "-n", "agentguard", "rollout", "restart", "deployment/trivy"]
               securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}

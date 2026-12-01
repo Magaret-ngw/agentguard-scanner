@@ -30,7 +30,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@v5          # épingler par SHA en production
+    - uses: actions/setup-python@v6          # épingler par SHA en production
       with: {python-version: "3.12"}
 
     - name: Installer AgentGuard
@@ -45,7 +45,7 @@ runs:
         echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
     - name: Cache de la base Trivy
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       with:
         path: ${{ runner.temp }}/trivy-cache
         key: trivy-db-${{ runner.os }}-${{ github.run_id }}
@@ -71,12 +71,12 @@ runs:
     - name: Publier le SARIF (onglet Security)
       if: inputs.upload-sarif == 'true' && always()
       continue-on-error: true    # dépôt privé sans licence Code Security : le rapport reste dans les artefacts
-      uses: github/codeql-action/upload-sarif@v3
+      uses: github/codeql-action/upload-sarif@v4
       with: {sarif_file: agentguard-report/report.sarif, category: agentguard}
 
     - name: Archiver le rapport et le SBOM
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v5
       with: {name: agentguard-report, path: agentguard-report/, retention-days: 30}
 
     - name: Résultat

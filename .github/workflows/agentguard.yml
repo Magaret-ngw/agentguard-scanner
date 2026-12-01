@@ -36,9 +36,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: {persist-credentials: false}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: {python-version: "3.13"}
       - run: python -m pip install -e ".[dev,server]"
       - run: python -m pytest -q
@@ -54,7 +54,7 @@ jobs:
       contents: read
       security-events: write   # publication du SARIF dans l'onglet Security
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: {persist-credentials: false}
       - name: AgentGuard
         uses: ./                               # l'action définie dans action.yml
@@ -69,14 +69,22 @@ jobs:
     needs: tests
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: {persist-credentials: false}
 
       - name: Construire l'image Docker (Trivy et Syft épinglés et vérifiés)
-        run: docker build -t agentguard:ci .
+        run: |
+          set -o pipefail
+          # Image de base prise sur le miroir Google de Docker Hub (même image, même empreinte) :
+          # évite les limites de téléchargement anonyme de Docker Hub sur les machines partagées.
+          docker build --progress=plain \
+            --build-arg PYTHON_IMAGE=mirror.gcr.io/library/python:3.12-slim-bookworm \
+            -t agentguard:ci . 2>&1 | tee docker-build.log
 
       - name: "Image : base Trivy puis analyse d'un projet dans le conteneur"
         run: |
+          set -o pipefail
+          exec > >(tee image-tests.log) 2>&1
           docker volume create trivy-cache
           docker run --rm -v trivy-cache:/cache agentguard:ci trivy image --download-db-only --cache-dir /cache/trivy --quiet
           docker run --rm -v trivy-cache:/cache -v "$PWD/demo/projet-vulnerable:/work:ro" \
@@ -95,6 +103,8 @@ jobs:
 
       - name: Déployer AgentGuard dans Kubernetes
         run: |
+          set -o pipefail
+          exec > >(tee k8s-deploy.log) 2>&1
           kind load docker-image agentguard:ci --name agentguard
           sed -i 's#newName: .*#newName: agentguard#; s#newTag: .*#newTag: ci#' deploy/k8s/kustomization.yaml
           kubectl apply -f deploy/k8s/namespace.yaml
@@ -108,6 +118,8 @@ jobs:
 
       - name: "Kubernetes : santé de l'API et circuit de validation"
         run: |
+          set -o pipefail
+          exec > >(tee api-test.log) 2>&1
           kubectl -n agentguard port-forward svc/agentguard-api 8000:80 > /tmp/port-forward.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && break; sleep 2; done
           SECRET=$(kubectl -n agentguard logs deploy/agentguard-api | grep -o 'secret=[A-Z2-7]*' | head -1 | cut -d= -f2)
@@ -116,12 +128,23 @@ jobs:
 
       - name: Archiver le SBOM de l'image
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with: {name: image-sbom, path: image-sbom.cdx.json, if-no-files-found: ignore}
 
       - name: Diagnostic en cas d'échec
         if: failure()
         run: |
-          kubectl -n agentguard get all,pvc,events || true
-          kubectl -n agentguard logs deploy/agentguard-api --tail=100 || true
-          kubectl -n agentguard logs deploy/trivy --all-containers --tail=100 || true
+          { kubectl -n agentguard get all,pvc,events || true
+            kubectl -n agentguard logs deploy/agentguard-api --tail=100 || true
+            kubectl -n agentguard logs deploy/trivy --all-containers --tail=100 || true
+          } 2>&1 | tee k8s-diagnostic.log
+          # Les journaux d'Actions exigent d'être connecté, pas les annotations : on recopie
+          # les lignes d'erreur en annotations pour qu'elles soient lisibles par tous.
+          for f in docker-build.log image-tests.log k8s-deploy.log api-test.log k8s-diagnostic.log; do
+            [ -f "$f" ] || continue
+            grep -E "ERROR|[Ee]rror|failed|FAILED|denied|forbidden|toomanyrequests|not found|BackOff|ImagePull|timed out|Traceback" "$f" \
+              | tail -n 6 | while IFS= read -r line; do
+                line=${line//'%'/'%25'}
+                echo "::error title=${f}::${line:0:900}"
+              done
+          done
