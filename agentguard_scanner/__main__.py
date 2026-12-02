@@ -19,6 +19,27 @@ from .core import scan_command, scan_project
 from .report import exit_code, to_markdown, to_sarif
 
 _ICON = {"CRITICAL": "🔴", "HIGH": "🟠", "MEDIUM": "🟡", "LOW": "🔵", "UNKNOWN": "⚪"}
+_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "UNKNOWN": 4}
+_FR = {"CRITICAL": "critique", "HIGH": "élevée", "MEDIUM": "moyenne", "LOW": "faible", "UNKNOWN": "inconnue"}
+
+
+def _order(f: dict) -> tuple:
+    """Le plus grave d'abord : malware, puis gravité, puis score CVSS."""
+    return (f.get("type") != "malware", _RANK.get(f.get("severity"), 4), -(f.get("cvss") or 0), f.get("id", ""))
+
+
+def _verdict(findings: list[dict]) -> str:
+    if not findings:
+        return "Verdict : ✅ aucun problème connu"
+    worst = min(findings, key=_order)["severity"]
+    counts = {}
+    for f in findings:
+        counts[f["severity"]] = counts.get(f["severity"], 0) + 1
+    detail = ", ".join(f"{n} {_FR[s]}{'s' if n > 1 else ''}" for s, n in sorted(counts.items(), key=lambda x: _RANK.get(x[0], 4)))
+    malware = sum(1 for f in findings if f.get("type") == "malware")
+    action = "à bloquer" if worst == "CRITICAL" else "validation requise" if worst == "HIGH" else "à surveiller"
+    return (f"Verdict : {_ICON.get(worst, '⚪')} {worst} — {action}  ({detail}"
+            + (f" ; dont {malware} malware{'s' if malware > 1 else ''}" if malware else "") + ")")
 
 
 def _pretty(result: dict) -> str:
@@ -32,9 +53,13 @@ def _pretty(result: dict) -> str:
         lines.append(f"Commande : {result['command']}  (moteur {result['engine']}, {result['scan_ms']} ms)")
         if not result["is_install"]:
             lines.append("  ce n'est pas une installation de paquet, rien à analyser")
-    for f in result.get("project_findings", []) + ([] if "project" in result else result.get("command_findings", [])):
+    extra = result.get("project_findings", []) + ([] if "project" in result else result.get("command_findings", []))
+    lines.append(_verdict(extra + [f for p in result["packages"] for f in p["vulns"]]))
+    for f in sorted(extra, key=_order):
         lines.append(f"⚙️  {_ICON[f['severity']]} {f['severity']:<8} {f['type']:<28} {f['summary'][:110]}")
-    for p in sorted(result["packages"], key=lambda p: -len(p["vulns"])):
+    def worst(p: dict) -> tuple:
+        return min((_order(f) for f in p["vulns"]), default=(True, 9, 0, "")) + (-len(p["vulns"]),)
+    for p in sorted(result["packages"], key=worst):
         v = p.get("resolved_version") or p.get("version") or "?"
         tags = []
         if p.get("cached"):
@@ -47,7 +72,7 @@ def _pretty(result: dict) -> str:
         lines.append(f"\n📦 {p['package']} {v} [{p.get('ecosystem')}]" + (f" ({', '.join(tags)})" if tags else ""))
         if not p["vulns"]:
             lines.append("   ✅ rien de connu")
-        for f in p["vulns"][:12]:
+        for f in sorted(p["vulns"], key=_order)[:12]:
             src = "+".join(f.get("detected_by") or [f["source"]])
             if f.get("fixed_in"):
                 hint = f"  → corrigé en {', '.join(f['fixed_in'][:2])}"
@@ -58,7 +83,7 @@ def _pretty(result: dict) -> str:
             lines.append(f"   {_ICON.get(f['severity'], '⚪')} {f['severity']:<8} {f['type']:<22} {f['id']:<22} "
                          f"{f['summary'][:70]}{hint}  [{src}]")
         if len(p["vulns"]) > 12:
-            lines.append(f"   … {len(p['vulns']) - 12} autres")
+            lines.append(f"   … {len(p['vulns']) - 12} autres, moins graves (détail complet : --out ou JSON)")
         for e in p.get("errors", []):
             lines.append(f"   ⚠️  {e}")
     for e in result.get("errors", []):
